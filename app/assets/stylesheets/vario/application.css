@@ -225,7 +225,7 @@
 
 /* A setting's refinements (topics/_refinements) */
 .vario-refinements {
-  @apply flex flex-col gap-2 border-t border-gray-100 pt-4 dark:border-white/10;
+  @apply flex min-w-0 flex-col gap-2 border-t border-gray-100 pt-4 dark:border-white/10;
 }
 
 .vario-refinements__head {
@@ -240,16 +240,19 @@
   @apply mb-2 rounded-lg ring-1 ring-gray-200 dark:ring-white/10;
 }
 
+/* Its grip, enabled and remove stay at the summary's first line when it wraps */
 .vario-refinement__bar {
-  @apply flex items-center gap-3 px-3 py-2;
+  @apply flex items-start gap-3 px-3 py-2;
 }
 
 .vario-refinement__grip {
   @apply flex cursor-grab items-center gap-1 text-sm text-gray-400 tabular-nums;
 }
 
+/* Wraps rather than being cut off: a line that doesn't wrap still counts in full for how narrow its setting can be,
+   pushing it (its value too) past the page's edge. Long words (an id) break anywhere */
 .vario-refinement__summary {
-  @apply min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-gray-700 dark:text-gray-300;
+  @apply min-w-0 flex-1 cursor-pointer text-left text-sm leading-6 text-gray-700 [overflow-wrap:anywhere] dark:text-gray-300;
 }
 
 .vario-refinement__remove {
