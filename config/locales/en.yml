@@ -38,6 +38,7 @@ en:
         title: Refinements
         hint: the first that applies wins
         add: Add refinement
+        blank_conditions: "Choose a variable for its condition, or remove the condition: without conditions a refinement always applies."
         new: New refinement
         drag: Drag to change its priority
         enabled: Enabled

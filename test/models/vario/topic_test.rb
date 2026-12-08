@@ -92,6 +92,14 @@ module Vario
       refute StockSettings.definitions.key?('stock.colour')
     end
 
+    test "searching records for a combobox: those whose name has the query in it, by name, a page at a time" do
+      assert_equal [%w[Apple Lemon], nil], Topic.search_records(Product.all, ' le ').then { |found, page| [found.map(&:name), page] }
+      assert_equal [%w[Apple], 1], Topic.search_records(Product.all, '', per_page: 1).then { |found, page| [found.map(&:name), page] }
+      assert_equal [%w[Orange], nil], Topic.search_records(Product.all, '', page: 2, per_page: 1).then { |found, page| [found.map(&:name), page] }
+      # A list (vario_choices may give one): by label
+      assert_equal [%w[Lemon], 2], Topic.search_records(Product.all.to_a.reverse, 'e', page: 1, per_page: 1).then { |found, page| [found.map(&:name), page] }
+    end
+
     test 'load! drops a topic a reload replaced' do
       old = Class.new(Topic) { settable Account }
       Object.const_set(:ReloadedSettings, old)

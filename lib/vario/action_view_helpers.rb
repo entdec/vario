@@ -105,16 +105,24 @@ module Vario
     end
 
     # The conditions editor for a refinement (EntDec::Conditions, records
-    # from the setting's context)
+    # from the setting's context): a rule's record by its label, the others
+    # searched in its combobox (records_url)
     def vario_conditions(form, definition, settable, variables, variables_url:, records_url:)
       conditions = form.object.conditions.to_h.stringify_keys
+      record_label = lambda do |path, id|
+        model = variables.model(path)
+        record = model&.find_by(model.primary_key => id)
+        Topic.label_of(record) if record
+      end
+      # Only for a select (without a combobox): all of them
       records = lambda do |path|
         model = variables.model(path)
         model ? Topic.records_of(model, settable).map { |record| [Topic.label_of(record), record.id] } : []
       end
 
       entdec_conditions(name: "#{form.object_name}[conditions]", match: conditions['match'], rules: Array(conditions['rules']),
-                        variables_url: variables_url, describe: ->(path) { variables.describe(path) }, records_url: records_url, records: records)
+                        variables_url: variables_url, describe: ->(path) { variables.describe(path) }, records_url: records_url,
+                        record_label: record_label, records: records)
     end
 
     # A card with a title and icon, and the actions and tabs its block adds

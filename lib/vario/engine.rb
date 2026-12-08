@@ -5,6 +5,8 @@ require 'entdec/view_components'
 require 'positioning'
 require 'pundit'
 require 'form_components'
+require 'turbo-rails'
+require 'hotwire_combobox'
 
 module Vario
   class Engine < ::Rails::Engine

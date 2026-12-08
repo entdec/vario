@@ -28,6 +28,9 @@
           <button type="button" class="vario-refinement__remove" data-action="form-components--nested-form#remove" title="<%= t('vario.pages.refinements.remove') %>" aria-label="<%= t('vario.pages.refinements.remove') %>">×</button>
         </div>
         <div class="vario-refinement__detail" <%= 'hidden' unless open %>>
+          <% refinement.errors[:conditions].each do |message| %>
+            <p class="vario-refinement__error" role="alert"><%= message %></p>
+          <% end %>
           <%= vario_conditions(rf, definition, settable, variables, **urls) %>
           <div class="vario-refinement__then">
             <span><%= t('vario.pages.refinements.then') %></span>

@@ -4,13 +4,20 @@
   <h2 id="applies_title"><%= t('vario.pages.applies.title') %></h2>
   <p class="vario-applies__intro"><%= t('vario.pages.applies.intro') %></p>
 
-  <%= form_with url: topic_path(topic.key), method: :get, builder: FormComponents::FormBuilder, scope: :applies, class: 'vario-applies__form', data: { turbo: false } do |form| %>
-    <% topic.topic.context.each_key do |root| %>
+  <%# What's chosen, as the form's object: a record by its name, which its combobox shows (searching the topic's records_url) %>
+  <% roots = topic.topic.context.keys %>
+  <% chosen = Struct.new(*roots.map(&:to_sym), keyword_init: true) { include ActiveModel::Validations }.new(**roots.to_h { |root|
+       model = variables.model(root)
+       selected = params.dig(:applies, root).presence
+       [root.to_sym, model && selected ? model.find_by(model.primary_key => selected)&.then { |record| Vario::Topic.label_of(record) } : selected]
+     }) %>
+  <%= form_with model: chosen, url: topic_path(topic.key), method: :get, builder: FormComponents::FormBuilder, scope: :applies, class: 'vario-applies__form', data: { turbo: false } do |form| %>
+    <% roots.each do |root| %>
       <% label = variables.describe(root).first %>
       <% model = variables.model(root) %>
       <% selected = params.dig(:applies, root) %>
       <% if model %>
-        <%= form.select root, Vario::Topic.records_of(model, settable).map { |record| [Vario::Topic.label_of(record), record.id.to_s] }, { include_blank: true, selected: selected, label: label } %>
+        <%= form.combobox root, records_topic_path(topic.key, path: root), value: selected.presence, label: label %>
       <% else %>
         <%= form.text_field root, value: selected, label: label %>
       <% end %>

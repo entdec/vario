@@ -6,7 +6,8 @@ module Vario
   class TopicsController < ApplicationController
     before_action :set_settable
     before_action :set_topic, only: %i[show update variables records]
-    before_action :set_definition, only: %i[variables records]
+    # records without setting: the topic's context (What applies?)
+    before_action :set_definition, only: %i[variables records], if: -> { action_name == 'variables' || params[:setting].present? }
 
     def index
       topic = @topics.first
@@ -43,12 +44,21 @@ module Vario
     end
 
     # GET records?setting=<key>&path=location: an object variable's records
-    # (records_url)
+    # (records_url), of a setting's context or without setting: of the
+    # topic's (What applies?). As turbo streams for hotwire_combobox's
+    # comboboxes, a page of those whose name has q in it; as JSON all of them
     def records
-      model = ContextVariables.new(@definition.context).model(params[:path])
+      model = ContextVariables.new(@definition&.context || @topic.topic.context).model(params[:path])
       return head(:not_found) unless model
 
-      render json: { records: Topic.records_of(model, @settable).map { |record| { label: Topic.label_of(record), value: record.id.to_s } } }
+      records = Topic.records_of(model, @settable)
+      respond_to do |format|
+        format.turbo_stream do
+          found, @next_page = Topic.search_records(records, params[:q], page: params[:page])
+          @options = found.map { |record| { display: Topic.label_of(record), value: record.id.to_s } }
+        end
+        format.json { render json: { records: records.map { |record| { label: Topic.label_of(record), value: record.id.to_s } } } }
+      end
     end
 
     private
@@ -117,7 +127,11 @@ module Vario
 
       attributes.merge('refinements_attributes' => setting['refinements_attributes'].values.map do |refinement|
         attributes = refinement.slice('id', 'position', 'enabled', 'note', '_destroy', 'value')
-        refinement.key?('conditions') ? attributes.merge('conditions' => conditions(refinement['conditions'])) : attributes
+        next attributes unless refinement.key?('conditions')
+
+        conditions = conditions(refinement['conditions'])
+        sent = refinement['conditions'].to_h['rules'].to_h.values
+        attributes.merge('conditions' => conditions, 'blank_conditions' => sent.any? && conditions['rules'].empty?)
       end)
     end
 

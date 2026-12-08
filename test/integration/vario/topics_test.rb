@@ -116,7 +116,9 @@ module Vario
         assert_select 'input[name="settings[quantity][refinements_attributes][0][position]"][value="1"]'
         assert_select 'input[type=checkbox][name="settings[quantity][refinements_attributes][1][enabled]"]:not([checked])'
         assert_select "input[name='settings[quantity][refinements_attributes][0][conditions][rules][0][variable]'][value='product']"
-        assert_select "select[name='settings[quantity][refinements_attributes][0][conditions][rules][0][value]'] option[selected][value='#{apple.id}']", text: 'Apple'
+        # A record in a combobox, by its name, searching the setting's records
+        assert_select "input[type=hidden][name='settings[quantity][refinements_attributes][0][conditions][rules][0][value]'][value='#{apple.id}']"
+        assert_select "fieldset.hw-combobox[data-hw-combobox-prefilled-display-value='Apple'][data-hw-combobox-async-src-value*='setting=quantity&path=product']"
         assert_select 'input[type=number][name="settings[quantity][refinements_attributes][0][value]"][value="10"]'
         assert_select "template input[name='settings[quantity][refinements_attributes][NEW_REFINEMENT][position]']"
         assert_select ".entdec-conditions[data-entdec--conditions-records-url-value*='records?']"
@@ -127,8 +129,14 @@ module Vario
       get "/settings/topics/examples/variables?setting=quantity&path="
       assert_equal [%w[environment string], %w[product object]], response.parsed_body['variables'].map { |variable| variable.values_at('name', 'type') }
 
-      get "/settings/topics/examples/records?setting=quantity&path=product"
+      get "/settings/topics/examples/records?setting=quantity&path=product", headers: { 'Accept' => 'application/json' }
       assert_equal %w[Apple Lemon Orange], response.parsed_body['records'].map { |record| record['label'] }.sort
+
+      # For a combobox: those whose name has q in it, by name; also without a setting (What applies?)
+      get "/settings/topics/examples/records?setting=quantity&path=product&q=LE&for_id=rule&format=turbo_stream"
+      assert_equal %w[Apple Lemon], css_select('turbo-stream[target="rule-hw-listbox"] li[role=option]').map { |option| option.text.strip }
+      get "/settings/topics/examples/records?path=product&for_id=rule&format=turbo_stream"
+      assert_equal %w[Apple Lemon Orange], css_select('li[role=option]').map { |option| option.text.strip }
 
       get "/settings/topics/examples/records?setting=quantity&path=environment"
       assert_response :not_found
@@ -162,9 +170,24 @@ module Vario
     end
 
     test 'a rule without a variable is no rule' do
-      save(quantity: { refinements_attributes: { '1' => { position: '1', value: '10', conditions: { 'match' => 'any', 'rules' => { '0' => { 'variable' => '', 'operator' => 'is' } } } } } })
+      save(quantity: { refinements_attributes: { '1' => { position: '1', value: '10', conditions: { 'match' => 'any', 'rules' => {
+        '0' => { 'variable' => 'environment', 'operator' => 'is', 'value' => 'test' }, '1' => { 'variable' => '', 'operator' => 'is' }
+      } } } } })
 
-      assert_equal({ 'match' => 'any', 'rules' => [] }, @account.settings.find_by(name: 'examples.quantity').refinements.first.conditions)
+      conditions = @account.settings.find_by(name: 'examples.quantity').refinements.first.conditions
+      assert_equal ['any', [%w[environment is test]]], [conditions['match'], conditions['rules'].map { |rule| rule.values_at('variable', 'operator', 'value') }]
+    end
+
+    test 'a refinement whose conditions were all left empty is not saved, as it would always apply; one without any is' do
+      patch path('examples'), params: { settings: { quantity: { refinements_attributes: { '1' => { position: '1', value: '10',
+        conditions: { 'match' => 'all', 'rules' => { '0' => { 'variable' => '', 'operator' => 'is' } } } } } } } }
+
+      assert_response :unprocessable_content
+      assert_nil @account.settings.find_by(name: 'examples.quantity')
+      assert_select '.vario-refinement__error', text: /Choose a variable for its condition/
+
+      save(quantity: { refinements_attributes: { '1' => { position: '1', value: '10', conditions: { 'match' => 'all' } } } })
+      assert_equal [], @account.settings.find_by(name: 'examples.quantity').refinements.first.conditions['rules']
     end
 
     test 'what applies: every setting in the chosen context, and why' do
@@ -176,13 +199,13 @@ module Vario
       @account.settings.create!(name: 'examples.name', value: 'Boxture')
 
       get path('examples')
-      assert_select '#applies select[name="applies[product]"] option', text: 'Apple'
+      assert_select '#applies fieldset.hw-combobox[data-hw-combobox-async-src-value*="records?path=product"] input[type=hidden][name="applies[product]"]'
       assert_select '#applies input[name="applies[environment]"]'
       assert_select '.vario-applies__table', count: 0
 
       get path('examples') + "?applies[product]=#{apple.id}&applies[environment]="
 
-      assert_select '#applies select[name="applies[product]"] option[selected]', text: 'Apple'
+      assert_select "#applies fieldset.hw-combobox[data-hw-combobox-prefilled-display-value='Apple'] input[type=hidden][name='applies[product]'][value='#{apple.id}']"
       rows = css_select('.vario-applies__table tbody tr').to_h { |row| [row.at('th').text, row.css('td').map { |cell| cell.text.strip }] }
       assert_equal ['10', 'Refinement 2 (Product is Apple)'], rows['Quantity']
       assert_equal ['Boxture', 'Its own value'], rows['Name']

@@ -167,6 +167,9 @@ module Vario
       end
     end
 
+    # Records a combobox shows at a time (search_records)
+    RECORDS_PAGE = 50
+
     class << self
       # Every topic subclass, as they are loaded (see Vario::Engine)
       def registered
@@ -270,6 +273,23 @@ module Vario
 
         association = settable.class.model_name.singular
         model.reflect_on_association(association) ? model.where(association => settable) : model.all
+      end
+
+      # A page of records (records_of's) whose name has query in it, by
+      # name: [records, the next page or nil]. In SQL on a name column, else
+      # by label_of in Ruby
+      def search_records(records, query, page: 0, per_page: RECORDS_PAGE)
+        page = [page.to_i, 0].max
+        query = query.to_s.strip
+        if records.is_a?(ActiveRecord::Relation) && (column = (%w[name display_name] & records.klass.column_names).first)
+          model = records.klass
+          records = records.where(model.arel_table[column].matches("%#{model.sanitize_sql_like(query)}%")) if query.present?
+          found = records.reorder(column, model.primary_key).offset(page * per_page).limit(per_page + 1).to_a
+        else
+          found = records.to_a.select { |record| label_of(record).downcase.include?(query.downcase) }.sort_by { |record| label_of(record).downcase }
+          found = found[page * per_page, per_page + 1] || []
+        end
+        [found.first(per_page), found.size > per_page ? page + 1 : nil]
       end
 
       # A record's name, for people
