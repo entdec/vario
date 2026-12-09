@@ -18,6 +18,7 @@ module Vario
     attr_accessor :blank_conditions
 
     validate :validate_blank_conditions
+    validate :validate_rule_values
 
     # Its value, as the setting's type
     def value
@@ -40,6 +41,17 @@ module Vario
 
     def validate_blank_conditions
       errors.add(:conditions, I18n.t('vario.pages.refinements.blank_conditions')) if blank_conditions
+    end
+
+    # A rule compares with a value, except is empty and isn't empty: a value
+    # left empty would compare with nothing
+    def validate_rule_values
+      missing = rules.rules.any? do |rule|
+        next false if Conditions::WITHOUT_VALUE.include?(rule.operator)
+
+        rule.value.blank? || (rule.operator == 'between' && rule.value_to.blank?)
+      end
+      errors.add(:conditions, I18n.t('vario.pages.refinements.blank_values')) if missing
     end
 
     def serialize_value

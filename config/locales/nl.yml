@@ -39,6 +39,7 @@ nl:
         hint: de eerste die van toepassing is, geldt
         add: Verfijning toevoegen
         blank_conditions: "Kies een variabele voor de voorwaarde, of verwijder de voorwaarde: zonder voorwaarden geldt een verfijning altijd."
+        blank_values: "Kies een waarde voor elke voorwaarde, of verwijder de voorwaarde. Om te controleren dat er geen is, kies \u201cis leeg\u201d."
         new: Nieuwe verfijning
         drag: Sleep om de prioriteit te wijzigen
         enabled: Actief

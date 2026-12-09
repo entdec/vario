@@ -190,6 +190,20 @@ module Vario
       assert_equal [], @account.settings.find_by(name: 'examples.quantity').refinements.first.conditions['rules']
     end
 
+    test 'a condition without a value is not saved, except is empty' do
+      patch path('examples'), params: { settings: { quantity: { refinements_attributes: { '1' => { position: '1', value: '10',
+        conditions: { 'match' => 'all', 'rules' => { '0' => { 'variable' => 'environment', 'operator' => 'is', 'value' => 'test' },
+                                                     '1' => { 'variable' => 'location', 'operator' => 'is', 'value' => '' } } } } } } } }
+
+      assert_response :unprocessable_content
+      assert_nil @account.settings.find_by(name: 'examples.quantity')
+      assert_select '.vario-refinement__error', text: /Choose a value for each condition/
+
+      save(quantity: { refinements_attributes: { '1' => { position: '1', value: '10',
+        conditions: { 'match' => 'all', 'rules' => { '0' => { 'variable' => 'location', 'operator' => 'is_empty', 'value' => '' } } } } } })
+      assert_equal [%w[location is_empty]], @account.settings.find_by(name: 'examples.quantity').refinements.first.conditions['rules'].map { |rule| rule.values_at('variable', 'operator') }
+    end
+
     test 'what applies: every setting in the chosen context, and why' do
       apple = products(:apple)
       @account.settings.create!(name: 'examples.quantity', value: 3, refinements_attributes: [

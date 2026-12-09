@@ -39,6 +39,7 @@ en:
         hint: the first that applies wins
         add: Add refinement
         blank_conditions: "Choose a variable for its condition, or remove the condition: without conditions a refinement always applies."
+        blank_values: "Choose a value for each condition, or remove the condition. To check that there is none, choose \u201cis empty\u201d."
         new: New refinement
         drag: Drag to change its priority
         enabled: Enabled
